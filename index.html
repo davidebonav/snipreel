@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Snipreel — cut long videos into clips, in your browser</title>
+  <meta name="description" content="Cut a long video into short clips for social media. Runs entirely in your browser: no upload, no server." />
+  <meta name="author" content="davidebonav" />
+  <!-- Only this folder's own scripts and styles may run; the video is only read from local blob: URLs. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src blob:; worker-src blob:; connect-src 'self' blob:; base-uri 'none'; form-action 'none'" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236d5efc' stroke-width='2.4' stroke-linecap='round'><circle cx='6' cy='6' r='3'/><circle cx='6' cy='18' r='3'/><path d='M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12'/></svg>" />
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Icon sprite (Lucide icons, ISC license) -->
+  <svg class="sprite" aria-hidden="true">
+    <defs>
+      <symbol id="i-scissors" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3.5v17a1 1 0 0 0 1.5.86l14-8.5a1 1 0 0 0 0-1.72l-14-8.5A1 1 0 0 0 6 3.5z" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1.2" fill="currentColor" stroke="none"/><rect x="14" y="4" width="5" height="16" rx="1.2" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+      <symbol id="i-fwd" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol>
+      <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></symbol>
+      <symbol id="i-mute" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+      <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/></symbol>
+      <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+      <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></symbol>
+      <symbol id="i-split" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14M15 5v14"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+      <symbol id="i-film" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="2.5"/><path d="M7 2v20M17 2v20M2 12h20M2 7h5M2 17h5M17 17h5M17 7h5"/></symbol>
+      <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/></symbol>
+    </defs>
+  </svg>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo"><svg class="ic"><use href="#i-scissors"/></svg></span>
+      <span class="brand-name">Snipreel</span>
+    </div>
+    <span id="file-name" class="file-name" hidden></span>
+    <div class="topbar-actions">
+      <button id="btn-open" class="btn" hidden><svg class="ic"><use href="#i-upload"/></svg><span>Open video</span></button>
+      <button id="btn-help" class="icon-btn" title="Shortcuts and info"><svg class="ic"><use href="#i-help"/></svg></button>
+      <button id="btn-theme" class="icon-btn" title="Switch light / dark theme"><svg class="ic"><use id="theme-icon" href="#i-sun"/></svg></button>
+    </div>
+  </header>
+
+  <input id="file-input" type="file" accept="video/*,.mkv,.mov" hidden />
+
+  <main>
+    <!-- Start screen -->
+    <section id="welcome" class="welcome">
+      <div id="dropzone" class="dropzone">
+        <div class="drop-art"><svg class="ic"><use href="#i-film"/></svg></div>
+        <h1>Turn one long video into many short clips</h1>
+        <p class="lead">Mark the parts you want and export each one as its own file, ready for Reels, TikTok and Shorts.</p>
+        <button id="btn-choose" class="btn primary lg"><svg class="ic"><use href="#i-upload"/></svg>Choose a video</button>
+        <p class="muted small">or drop it anywhere on this page</p>
+      </div>
+      <ol class="steps">
+        <li><b>1</b><span><strong>Open</strong> a video of any length</span></li>
+        <li><b>2</b><span><strong>Mark</strong> clips by hand or split automatically</span></li>
+        <li><b>3</b><span><strong>Export</strong> them as MP4 or WebM</span></li>
+      </ol>
+      <p class="privacy muted small">Everything happens on your computer. The video is never uploaded.</p>
+    </section>
+
+    <!-- Editor -->
+    <section id="editor" class="editor" hidden>
+      <div class="stage">
+        <div class="video-wrap">
+          <video id="video" playsinline preload="auto"></video>
+        </div>
+
+        <div id="timeline" class="timeline">
+          <div id="tl-clips" class="tl-clips"></div>
+          <div id="tl-pending" class="tl-pending" hidden></div>
+          <div id="tl-playhead" class="tl-playhead"></div>
+          <div id="tl-hover" class="tl-hover mono" hidden></div>
+        </div>
+
+        <div class="transport">
+          <div class="t-group">
+            <button id="btn-back" class="icon-btn" title="Back 5 s (Shift+←)"><svg class="ic"><use href="#i-back"/></svg></button>
+            <button id="btn-play" class="play-btn" title="Play / pause (Space)"><svg class="ic"><use id="play-icon" href="#i-play"/></svg></button>
+            <button id="btn-fwd" class="icon-btn" title="Forward 5 s (Shift+→)"><svg class="ic"><use href="#i-fwd"/></svg></button>
+            <span class="time mono"><span id="time-current">00:00.0</span><span class="muted"> / <span id="time-total">00:00.0</span></span></span>
+          </div>
+
+          <div class="t-group marker">
+            <button id="btn-in" class="btn" title="Set the clip start here">Start <kbd>I</kbd></button>
+            <span id="mark-display" class="mark-display mono" title="The clip you are marking">— → —</span>
+            <button id="btn-out" class="btn" title="Set the clip end here">End <kbd>O</kbd></button>
+            <button id="btn-add" class="btn primary" disabled title="Add the marked clip (Enter)"><svg class="ic"><use href="#i-plus"/></svg>Add clip</button>
+          </div>
+
+          <div class="t-group">
+            <button id="btn-speed" class="btn ghost mono speed" title="Playback speed">1×</button>
+            <button id="btn-mute" class="icon-btn" title="Mute / unmute"><svg class="ic"><use id="mute-icon" href="#i-volume"/></svg></button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="sidebar">
+        <div class="side-head">
+          <div>
+            <h2>Clips</h2>
+            <p id="clip-summary" class="muted small">None yet</p>
+          </div>
+          <div class="side-actions">
+            <button id="btn-split" class="btn ghost" title="Split the whole video into clips"><svg class="ic"><use href="#i-split"/></svg>Auto-split</button>
+            <div class="menu-wrap">
+              <button id="btn-menu" class="icon-btn" title="More"><svg class="ic"><use href="#i-more"/></svg></button>
+              <div id="menu" class="menu" hidden>
+                <button id="btn-copy"><svg class="ic"><use href="#i-copy"/></svg>Copy list of timestamps</button>
+                <button id="btn-clear" class="danger"><svg class="ic"><use href="#i-trash"/></svg>Remove all clips</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="clips-empty" class="clips-empty">
+          <p><strong>No clips yet.</strong></p>
+          <p class="muted">Play the video and press <kbd>I</kbd> where a clip should start and <kbd>O</kbd> where it should end, then <kbd>Enter</kbd>.</p>
+          <p class="muted">Or use <strong>Auto-split</strong> to cut the whole video into equal parts.</p>
+        </div>
+        <ol id="clip-list" class="clip-list"></ol>
+
+        <div class="side-foot">
+          <button id="btn-export-all" class="btn primary block" disabled><svg class="ic"><use href="#i-download"/></svg><span id="export-all-label">Export all</span></button>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <!-- Auto-split dialog -->
+  <dialog id="dlg-split" class="dialog">
+    <form method="dialog">
+      <h3>Split automatically</h3>
+      <p class="muted small">Cut the whole video into clips of the same length.</p>
+      <div class="field">
+        <span>Clip length</span>
+        <div class="chips" id="split-presets">
+          <button type="button" class="chip" data-len="15">15 s</button>
+          <button type="button" class="chip" data-len="30">30 s</button>
+          <button type="button" class="chip" data-len="60">1 min</button>
+          <button type="button" class="chip" data-len="90">90 s</button>
+          <button type="button" class="chip" data-len="180">3 min</button>
+          <span class="input-suffix"><input id="split-len" type="number" min="1" step="1" value="30" /> s</span>
+        </div>
+      </div>
+      <details class="advanced">
+        <summary>Overlapping clips</summary>
+        <label class="field">
+          <span>Start a new clip every</span>
+          <span class="input-suffix"><input id="split-step" type="number" min="1" step="1" placeholder="same" /> s</span>
+          <small class="muted">Leave empty for back-to-back clips. A smaller number than the clip length makes clips overlap.</small>
+        </label>
+      </details>
+      <p id="split-summary" class="summary"></p>
+      <div class="dialog-actions">
+        <button value="cancel" class="btn ghost">Cancel</button>
+        <button id="btn-split-go" value="ok" class="btn primary">Add clips</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Export dialog -->
+  <dialog id="dlg-export" class="dialog">
+    <form method="dialog">
+      <h3 id="export-title">Export</h3>
+      <div class="field">
+        <span>Format</span>
+        <div class="segmented">
+          <label><input type="radio" name="format" value="mp4" checked /><span>MP4</span></label>
+          <label><input type="radio" name="format" value="webm" /><span>WebM</span></label>
+        </div>
+        <small class="muted">MP4 works with every social app.</small>
+      </div>
+      <label class="field">
+        <span>Quality</span>
+        <select id="export-quality">
+          <option value="very-high">Very high (bigger files)</option>
+          <option value="high" selected>High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low (smaller files)</option>
+        </select>
+      </label>
+      <p id="export-note" class="muted small"></p>
+      <div class="dialog-actions">
+        <button value="cancel" class="btn ghost">Cancel</button>
+        <button id="btn-export-go" type="button" class="btn primary"><svg class="ic"><use href="#i-download"/></svg>Export</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Progress dialog -->
+  <dialog id="dlg-progress" class="dialog progress">
+    <p id="ov-step" class="muted small"></p>
+    <h3 id="ov-title" class="ellipsis"></h3>
+    <div class="bar"><div id="ov-bar"></div></div>
+    <p id="ov-pct" class="mono muted small">0%</p>
+    <div class="dialog-actions center">
+      <button id="btn-cancel" class="btn ghost danger">Cancel</button>
+    </div>
+  </dialog>
+
+  <!-- Help dialog -->
+  <dialog id="dlg-help" class="dialog">
+    <form method="dialog">
+      <h3>Keyboard shortcuts</h3>
+      <table class="keys">
+        <tr><td><kbd>Space</kbd></td><td>Play / pause</td></tr>
+        <tr><td><kbd>I</kbd> <kbd>O</kbd></td><td>Set clip start / end at the current position</td></tr>
+        <tr><td><kbd>Enter</kbd></td><td>Add the marked clip</td></tr>
+        <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Back / forward 1 s (with <kbd>Shift</kbd>: 5 s)</td></tr>
+        <tr><td><kbd>,</kbd> <kbd>.</kbd></td><td>Back / forward one frame</td></tr>
+        <tr><td><kbd>Del</kbd></td><td>Remove the selected clip</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>Clear marks, deselect, stop the preview loop</td></tr>
+      </table>
+      <p class="muted small">
+        Snipreel by <a href="https://github.com/davidebonav" target="_blank" rel="noopener">davidebonav</a>.
+        Runs entirely in your browser. Video cutting by <a href="https://mediabunny.dev" target="_blank" rel="noopener">Mediabunny</a>.
+      </p>
+      <div class="dialog-actions">
+        <button value="close" class="btn primary">Got it</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="vendor/mediabunny.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
