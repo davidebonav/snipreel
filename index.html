@@ -3,14 +3,15 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Snipreel — cut long videos into clips, in your browser</title>
-  <meta name="description" content="Cut a long video into short clips for social media. Runs entirely in your browser: no upload, no server." />
+  <title>Snipreel — cut and edit short videos, in your browser</title>
+  <meta name="description" content="Cut a long video into short clips for social media and edit them with text and music. Runs entirely in your browser: no upload, no server." />
   <meta name="author" content="davidebonav" />
   <!-- Only this folder's own scripts and styles may run; the video is only read from local blob: URLs. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src blob:; worker-src blob:; connect-src 'self' blob:; base-uri 'none'; form-action 'none'" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236d5efc' stroke-width='2.4' stroke-linecap='round'><circle cx='6' cy='6' r='3'/><circle cx='6' cy='18' r='3'/><path d='M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12'/></svg>" />
   <script src="theme.js"></script>
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="editor.css" />
 </head>
 <body>
   <!-- Icon sprite (Lucide icons, ISC license) -->
@@ -36,6 +37,17 @@
       <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
       <symbol id="i-film" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="2.5"/><path d="M7 2v20M17 2v20M2 12h20M2 7h5M2 17h5M17 17h5M17 7h5"/></symbol>
       <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/></symbol>
+      <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+      <symbol id="i-images" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></symbol>
+      <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+      <symbol id="i-type" viewBox="0 0 24 24"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+      <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+      <symbol id="i-full" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+      <symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 20 9 12l10-8zM5 19V5"/></symbol>
+      <symbol id="i-next" viewBox="0 0 24 24"><path d="m5 4 10 8-10 8zM19 5v14"/></symbol>
     </defs>
   </svg>
 
@@ -44,15 +56,22 @@
       <span class="logo"><svg class="ic"><use href="#i-scissors"/></svg></span>
       <span class="brand-name">Snipreel</span>
     </div>
+    <div class="mode-tabs segmented" role="group" aria-label="Mode">
+      <button type="button" data-mode-tab="cut" title="Find clips in a long video"><svg class="ic"><use href="#i-scissors"/></svg>Cut</button>
+      <button type="button" data-mode-tab="edit" title="Put clips, text and music together"><svg class="ic"><use href="#i-layers"/></svg>Edit</button>
+    </div>
     <span id="file-name" class="file-name" hidden></span>
+    <input id="project-name" class="project-name" value="My reel" maxlength="100" aria-label="Project name (also the file name)" title="Project name, also the file name" spellcheck="false" hidden />
     <div class="topbar-actions">
       <button id="btn-open" class="btn" hidden><svg class="ic"><use href="#i-upload"/></svg><span>Open video</span></button>
+      <button id="ed-export" class="btn primary" disabled hidden><svg class="ic"><use href="#i-download"/></svg><span>Export video</span></button>
       <button id="btn-help" class="icon-btn" title="Shortcuts and info"><svg class="ic"><use href="#i-help"/></svg></button>
       <button id="btn-theme" class="icon-btn" title="Switch light / dark theme"><svg class="ic"><use id="theme-icon" href="#i-sun"/></svg></button>
     </div>
   </header>
 
   <input id="file-input" type="file" accept="video/*,.mkv,.mov" hidden />
+  <input id="media-input" type="file" multiple hidden />
 
   <main>
     <!-- Start screen -->
@@ -63,20 +82,51 @@
         <p class="lead">Mark the parts you want and export each one as its own file, ready for Reels, TikTok and Shorts.</p>
         <button id="btn-choose" class="btn primary lg"><svg class="ic"><use href="#i-upload"/></svg>Choose a video</button>
         <p class="muted small">or drop it anywhere on this page</p>
+        <button id="btn-open-editor" class="btn ghost"><svg class="ic"><use href="#i-layers"/></svg>Go straight to the editor</button>
       </div>
       <ol class="steps">
         <li><b>1</b><span><strong>Open</strong> a video of any length</span></li>
         <li><b>2</b><span><strong>Mark</strong> clips by hand or split automatically</span></li>
-        <li><b>3</b><span><strong>Export</strong> them as MP4 or WebM</span></li>
+        <li><b>3</b><span><strong>Export</strong> them, or add text and music in the editor</span></li>
       </ol>
       <p class="privacy muted small">Everything happens on your computer. The video is never uploaded.</p>
     </section>
 
-    <!-- Editor -->
-    <section id="editor" class="editor" hidden>
+    <!-- Cut mode -->
+    <section id="cutter" class="editor" hidden>
       <div class="stage">
-        <div class="video-wrap">
-          <video id="video" playsinline preload="auto"></video>
+        <div class="view-bar">
+          <label>Format <select id="cut-format">
+            <option value="original">Original</option>
+            <option value="9:16">9:16 Vertical</option>
+            <option value="4:5">4:5 Portrait</option>
+            <option value="1:1">1:1 Square</option>
+            <option value="16:9">16:9 Landscape</option>
+          </select></label>
+          <label>Fit <select id="cut-fit">
+            <option value="cover">Fill (crop)</option>
+            <option value="blur">Blurred background</option>
+            <option value="contain">Black bars</option>
+          </select></label>
+          <label title="Only for the preview. It is never exported.">Preview in <select id="cut-device-kind">
+            <option value="none">No frame</option>
+            <option value="phone">Phone</option>
+            <option value="laptop">Laptop</option>
+          </select></label>
+          <span class="view-actions">
+            <button id="btn-frame" class="btn" title="Save this frame as an image (F)"><svg class="ic"><use href="#i-camera"/></svg>Save frame</button>
+            <button id="btn-frames" class="icon-btn" title="Save many frames as images"><svg class="ic"><use href="#i-images"/></svg></button>
+          </span>
+        </div>
+
+        <div id="cut-wrap" class="video-wrap">
+          <div id="cut-device" class="device none">
+            <div id="cut-screen" class="screen">
+              <video id="video" playsinline preload="auto"></video>
+              <canvas id="cut-canvas" hidden></canvas>
+            </div>
+          </div>
+          <p id="cut-hint" class="view-hint"></p>
         </div>
 
         <div id="timeline" class="timeline">
@@ -134,9 +184,101 @@
         <ol id="clip-list" class="clip-list"></ol>
 
         <div class="side-foot">
+          <button id="btn-edit-all" class="btn block" disabled title="Put all the clips on the editor's timeline"><svg class="ic"><use href="#i-layers"/></svg>Send all to the editor</button>
           <button id="btn-export-all" class="btn primary block" disabled><svg class="ic"><use href="#i-download"/></svg><span id="export-all-label">Export all</span></button>
         </div>
       </aside>
+    </section>
+
+    <!-- Edit mode -->
+    <section id="montage" class="montage" hidden>
+      <nav class="rail" aria-label="Add to the project">
+        <button data-panel="media"><svg class="ic"><use href="#i-film"/></svg>Media</button>
+        <button data-panel="audio"><svg class="ic"><use href="#i-music"/></svg>Audio</button>
+        <button data-panel="text"><svg class="ic"><use href="#i-type"/></svg>Text</button>
+      </nav>
+
+      <div class="panel">
+        <div data-panel-body="media">
+          <h2>Media</h2>
+          <button class="btn import" data-import="video/*,image/*,.mkv,.mov"><svg class="ic"><use href="#i-upload"/></svg>Import videos or images</button>
+          <p id="media-empty" class="muted small">Import files, or drop them here. In <strong>Cut</strong> mode you can also send clips from a long video.</p>
+          <ul id="media-list" class="media-list"></ul>
+        </div>
+        <div data-panel-body="audio" hidden>
+          <h2>Audio</h2>
+          <button class="btn import" data-import="audio/*"><svg class="ic"><use href="#i-upload"/></svg>Import audio</button>
+          <p id="sound-empty" class="muted small">Add music or a voice-over. It starts at the playhead.</p>
+          <ul id="sound-list" class="media-list"></ul>
+        </div>
+        <div data-panel-body="text" hidden>
+          <h2>Text</h2>
+          <p class="muted small">Added at the playhead. Drag it on the preview to move it.</p>
+          <button class="text-preset" data-text="title"><b class="p-title">Title</b></button>
+          <button class="text-preset" data-text="caption"><b class="p-caption">Caption</b></button>
+          <button class="text-preset" data-text="bold"><b class="p-bold">BIG WORDS</b></button>
+        </div>
+      </div>
+
+      <div class="ed-stage">
+        <div class="view-bar">
+          <label>Format <select id="ed-format">
+            <option value="original">Original</option>
+            <option value="9:16">9:16 Vertical</option>
+            <option value="4:5">4:5 Portrait</option>
+            <option value="1:1">1:1 Square</option>
+            <option value="16:9">16:9 Landscape</option>
+          </select></label>
+          <label title="Only for the preview. It is never exported.">Preview in <select id="ed-device-kind">
+            <option value="none">No frame</option>
+            <option value="phone">Phone</option>
+            <option value="laptop">Laptop</option>
+          </select></label>
+          <span class="view-actions">
+            <button id="ed-frame" class="btn" title="Save this frame as an image (F)"><svg class="ic"><use href="#i-camera"/></svg>Save frame</button>
+          </span>
+        </div>
+        <div id="ed-wrap" class="video-wrap">
+          <div id="ed-device" class="device none"><div id="ed-screen" class="screen"><canvas id="ed-canvas"></canvas></div></div>
+          <p id="ed-empty" class="ed-empty">Add a video or an image to start.</p>
+        </div>
+        <div class="transport">
+          <span class="time mono"><span id="ed-time">00:00.0</span><span class="muted"> / <span id="ed-total">00:00.0</span></span></span>
+          <div class="t-group">
+            <button id="ed-prev" class="icon-btn" title="Previous cut"><svg class="ic"><use href="#i-prev"/></svg></button>
+            <button id="ed-play" class="play-btn" title="Play / pause (Space)"><svg class="ic"><use id="ed-play-icon" href="#i-play"/></svg></button>
+            <button id="ed-next" class="icon-btn" title="Next cut"><svg class="ic"><use href="#i-next"/></svg></button>
+          </div>
+          <button id="ed-full" class="icon-btn" title="Full screen"><svg class="ic"><use href="#i-full"/></svg></button>
+        </div>
+      </div>
+
+      <aside id="props" class="props"></aside>
+
+      <div class="ed-timeline">
+        <div class="tools">
+          <button id="tools-split" class="btn ghost" title="Split at the playhead (S)"><svg class="ic"><use href="#i-scissors"/></svg>Split</button>
+          <button id="tools-copy" class="icon-btn" title="Duplicate (Ctrl+D)"><svg class="ic"><use href="#i-copy"/></svg></button>
+          <button id="tools-delete" class="icon-btn" title="Delete (Del)"><svg class="ic"><use href="#i-trash"/></svg></button>
+          <span class="sep"></span>
+          <button id="tools-undo" class="icon-btn" title="Undo (Ctrl+Z)"><svg class="ic"><use href="#i-undo"/></svg></button>
+          <button id="tools-redo" class="icon-btn" title="Redo (Ctrl+Shift+Z)"><svg class="ic"><use href="#i-redo"/></svg></button>
+          <span class="grow"></span>
+          <button id="zoom-out" class="icon-btn" title="Zoom out (Ctrl+wheel)"><svg class="ic"><use href="#i-minus"/></svg></button>
+          <button id="zoom-fit" class="btn ghost" title="Show the whole project">Fit</button>
+          <button id="zoom-in" class="icon-btn" title="Zoom in (Ctrl+wheel)"><svg class="ic"><use href="#i-plus"/></svg></button>
+        </div>
+        <div id="tracks" class="tracks">
+          <div id="tracks-inner" class="tracks-inner">
+            <div id="ruler" class="ruler mono"></div>
+            <div id="track-video" class="track video"><span class="track-label" title="Video"><svg class="ic"><use href="#i-film"/></svg></span></div>
+            <div id="track-text" class="track"><span class="track-label" title="Text"><svg class="ic"><use href="#i-type"/></svg></span></div>
+            <div id="track-audio" class="track"><span class="track-label" title="Audio"><svg class="ic"><use href="#i-music"/></svg></span></div>
+            <div id="after-end" class="after-end" title="After the last clip: not in the video" hidden></div>
+            <div id="ed-playhead" class="ed-playhead"></div>
+          </div>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -201,6 +343,80 @@
     </form>
   </dialog>
 
+  <!-- Many frames dialog -->
+  <dialog id="dlg-frames" class="dialog">
+    <form method="dialog">
+      <h3>Save frames as images</h3>
+      <label class="field">
+        <span>From</span>
+        <select id="frames-range">
+          <option value="all">The whole video</option>
+          <option value="selected">The selected clip</option>
+          <option value="clips">All clips</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>One image every</span>
+        <span class="input-suffix"><input id="frames-step" type="number" min="0.04" step="any" value="5" /> s</span>
+      </label>
+      <label class="field">
+        <span>Image type</span>
+        <select id="frames-type">
+          <option value="png">PNG (best quality)</option>
+          <option value="jpg">JPG (smaller files)</option>
+        </select>
+        <small class="muted">Also used by the Save frame button.</small>
+      </label>
+      <p id="frames-summary" class="summary"></p>
+      <div class="dialog-actions">
+        <button value="cancel" class="btn ghost">Close</button>
+        <button id="btn-frames-go" type="button" class="btn primary"><svg class="ic"><use href="#i-download"/></svg>Save images</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Editor export dialog -->
+  <dialog id="dlg-render" class="dialog">
+    <form method="dialog">
+      <h3>Export video</h3>
+      <div class="field">
+        <span>Format</span>
+        <div class="segmented">
+          <label><input type="radio" name="render-format" value="mp4" checked /><span>MP4</span></label>
+          <label><input type="radio" name="render-format" value="webm" /><span>WebM</span></label>
+        </div>
+      </div>
+      <label class="field"><span>Size</span>
+        <select id="render-size">
+          <option value="">Automatic</option>
+          <option value="1080">1080p</option>
+          <option value="720">720p</option>
+        </select>
+      </label>
+      <label class="field"><span>Frames per second</span>
+        <select id="render-fps">
+          <option value="24">24</option>
+          <option value="25">25</option>
+          <option value="30" selected>30</option>
+          <option value="60">60</option>
+        </select>
+      </label>
+      <label class="field"><span>Quality</span>
+        <select id="render-quality">
+          <option value="very-high">Very high (bigger files)</option>
+          <option value="high" selected>High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low (smaller files)</option>
+        </select>
+      </label>
+      <p id="render-summary" class="summary"></p>
+      <div class="dialog-actions">
+        <button value="cancel" class="btn ghost">Cancel</button>
+        <button id="btn-render" type="button" class="btn primary"><svg class="ic"><use href="#i-download"/></svg>Export</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Progress dialog -->
   <dialog id="dlg-progress" class="dialog progress">
     <p id="ov-step" class="muted small"></p>
@@ -220,10 +436,16 @@
         <tr><td><kbd>Space</kbd></td><td>Play / pause</td></tr>
         <tr><td><kbd>I</kbd> <kbd>O</kbd></td><td>Set clip start / end at the current position</td></tr>
         <tr><td><kbd>Enter</kbd></td><td>Add the marked clip</td></tr>
+        <tr><td><kbd>F</kbd></td><td>Save the current frame as an image</td></tr>
         <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Back / forward 1 s (with <kbd>Shift</kbd>: 5 s)</td></tr>
         <tr><td><kbd>,</kbd> <kbd>.</kbd></td><td>Back / forward one frame</td></tr>
         <tr><td><kbd>Del</kbd></td><td>Remove the selected clip</td></tr>
         <tr><td><kbd>Esc</kbd></td><td>Clear marks, deselect, stop the preview loop</td></tr>
+        <tr><th colspan="2">Only in Edit mode</th></tr>
+        <tr><td><kbd>S</kbd></td><td>Split at the playhead</td></tr>
+        <tr><td><kbd>Ctrl</kbd> <kbd>Z</kbd></td><td>Undo (with <kbd>Shift</kbd>: redo)</td></tr>
+        <tr><td><kbd>Ctrl</kbd> <kbd>D</kbd></td><td>Duplicate the selected item</td></tr>
+        <tr><td><kbd>Home</kbd> <kbd>End</kbd></td><td>Go to the start / end</td></tr>
       </table>
       <p class="muted small">
         Snipreel by <a href="https://github.com/davidebonav" target="_blank" rel="noopener">davidebonav</a>.
@@ -238,6 +460,9 @@
   <div id="toast" class="toast" role="status" hidden></div>
 
   <script src="vendor/mediabunny.min.js"></script>
+  <script src="common.js"></script>
+  <script src="engine.js"></script>
+  <script src="editor.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
